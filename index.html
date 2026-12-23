@@ -1,17 +1,18 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <link rel="icon" href="data:,">
   <meta charset="UTF-8" />
-  <link rel="manifest" href="./manifest.json">
-  <link rel="icon" href="./Spine_2.png">
-  <meta name="theme-color" content="#1e40af">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="측만증평가">
-  <link rel="apple-touch-icon" href="./Spine_2.png">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1e40af" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="측만증평가" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
+  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" sizes="512x512" href="./icon-512.png" />
   <title>측만증 평가 기록 웹 앱 (T-spine / L-spine)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
@@ -45,11 +46,7 @@
       <header class="bg-gradient-to-r from-slate-900 via-slate-800 to-blue-900 text-white px-5 py-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center">
-              <svg class="w-6 h-6 text-blue-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v18m-4-14h8m-7 5h6m-7 5h8"/>
-              </svg>
-            </div>
+            <img src="./icon-192.png" alt="측만증 평가 아이콘" class="w-10 h-10 rounded-xl bg-white/10 border border-white/20 object-cover" />
             <div>
               <h1 class="text-lg sm:text-xl font-extrabold tracking-tight">측만증 평가 기록지</h1>
               <p class="text-xs text-slate-300">Scoliosis Clinical Assessment · T-spine & L-spine</p>
@@ -527,9 +524,12 @@
       if (!file) return;
       const reader = new FileReader();
       reader.onload = ev => {
-        bgImg = new Image();
-        bgImg.onload = drawCanvas;
-        bgImg.src = ev.target.result;
+        const nextImg = new Image();
+        nextImg.onload = () => {
+          bgImg = nextImg;
+          drawCanvas();
+        };
+        nextImg.src = ev.target.result;
       };
       reader.readAsDataURL(file);
     });
@@ -708,10 +708,17 @@
     document.getElementById('saveRecordHeaderBtn').addEventListener('click', saveCurrentRecord);
 
     bgImg.onload = drawCanvas;
+    bgImg.onerror = drawCanvas;
     window.addEventListener('resize', resizeCanvas);
     renderRecords();
     resizeCanvas();
     syncAngles();
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+      });
+    }
   </script>
 </body>
 </html>
