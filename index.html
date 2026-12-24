@@ -77,8 +77,8 @@
             <input id="patientName" type="text" placeholder="예: 재활의학과 / 홍길동" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div class="md:col-span-3">
-            <label for="evalMonth" class="block text-xs font-bold text-slate-600 mb-1">평가 월</label>
-            <input id="evalMonth" type="month" value="2026-12" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <label for="evalMonth" class="block text-xs font-bold text-slate-600 mb-1">평가 일자</label>
+            <input id="evalMonth" type="date" value="2026-12-25" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div class="md:col-span-4">
             <label id="suspectBox" class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border-2 border-slate-300 bg-white cursor-pointer transition select-none">
@@ -552,7 +552,7 @@
 
       octx.fillStyle = '#cbd5e1';
       octx.font = '600 16px "Noto Sans KR", sans-serif';
-      octx.fillText(`소속/이름: ${name}   ·   평가 월: ${month}   ·   T: ${fmtAngle(tAngle)} / L: ${fmtAngle(lAngle)}`, pad, 66);
+      octx.fillText(`소속/이름: ${name}   ·   평가 일자: ${month}   ·   T: ${fmtAngle(tAngle)} / L: ${fmtAngle(lAngle)}`, pad, 66);
 
       if (suspect) {
         octx.fillStyle = '#dc2626';
