@@ -119,7 +119,7 @@
             </div>
 
             <div class="bg-slate-50 border border-slate-200 rounded-xl p-2">
-              <svg viewBox="0 0 220 76" class="w-full h-auto block">
+              <svg id="svgDiagramT" viewBox="0 0 220 76" class="w-full h-auto block">
                 <line x1="16" y1="46" x2="204" y2="46" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 4" />
                 <path d="M 32 58 Q 110 10 188 58" fill="#ffffff" stroke="#64748b" stroke-width="2" />
                 <circle cx="110" cy="34" r="3" fill="#64748b" />
@@ -154,7 +154,7 @@
             </div>
 
             <div class="bg-slate-50 border border-slate-200 rounded-xl p-2">
-              <svg viewBox="0 0 220 76" class="w-full h-auto block">
+              <svg id="svgDiagramL" viewBox="0 0 220 76" class="w-full h-auto block">
                 <line x1="16" y1="46" x2="204" y2="46" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 4" />
                 <path d="M 32 58 Q 110 10 188 58" fill="#ffffff" stroke="#64748b" stroke-width="2" />
                 <circle cx="110" cy="34" r="3" fill="#64748b" />
@@ -478,6 +478,197 @@
       ctx.restore();
     }
 
+    function svgToImage(svgEl) {
+      return new Promise((resolve, reject) => {
+        const clone = svgEl.cloneNode(true);
+        if (!clone.getAttribute('xmlns')) {
+          clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+        }
+        const viewBox = (clone.getAttribute('viewBox') || '0 0 220 76').split(/\s+/).map(Number);
+        const vbW = viewBox[2] || 220;
+        const vbH = viewBox[3] || 76;
+        clone.setAttribute('width', String(vbW));
+        clone.setAttribute('height', String(vbH));
+
+        const xml = new XMLSerializer().serializeToString(clone);
+        const svgBlob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' });
+        const url = URL.createObjectURL(svgBlob);
+        const img = new Image();
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          resolve({ img, width: vbW, height: vbH });
+        };
+        img.onerror = err => {
+          URL.revokeObjectURL(url);
+          reject(err);
+        };
+        img.src = url;
+      });
+    }
+
+    function drawRoundedRect(targetCtx, x, y, w, h, r) {
+      targetCtx.beginPath();
+      targetCtx.roundRect(x, y, w, h, r);
+    }
+
+    async function buildCompositeExportCanvas() {
+      drawCanvas();
+
+      const tAngle = clampAngle(tSlider.value);
+      const lAngle = clampAngle(lSlider.value);
+      const name = patientNameEl.value.trim() || '이름 없음';
+      const month = evalMonthEl.value || '-';
+      const suspect = suspectCheckbox.checked;
+
+      const [svgT, svgL] = await Promise.all([
+        svgToImage(document.getElementById('svgDiagramT')),
+        svgToImage(document.getElementById('svgDiagramL'))
+      ]);
+
+      const leftW = 420;
+      const rightW = 720;
+      const headerH = 92;
+      const pad = 24;
+      const spineH = Math.round(rightW * (canvas.height / canvas.width));
+      const totalW = pad + leftW + pad + rightW + pad;
+      const totalH = headerH + pad + Math.max(spineH, 680) + pad;
+
+      const out = document.createElement('canvas');
+      out.width = totalW;
+      out.height = totalH;
+      const octx = out.getContext('2d');
+
+      // 전체 배경
+      octx.fillStyle = '#f8fafc';
+      octx.fillRect(0, 0, totalW, totalH);
+
+      // 상단 요약 헤더
+      octx.fillStyle = '#0f172a';
+      octx.fillRect(0, 0, totalW, headerH);
+      octx.fillStyle = '#ffffff';
+      octx.font = '800 26px "Noto Sans KR", sans-serif';
+      octx.textBaseline = 'middle';
+      octx.fillText('측만증 평가 기록지 (전굴검사 + 척추 평가)', pad, 34);
+
+      octx.fillStyle = '#cbd5e1';
+      octx.font = '600 16px "Noto Sans KR", sans-serif';
+      octx.fillText(`소속/이름: ${name}   ·   평가 월: ${month}   ·   T: ${fmtAngle(tAngle)} / L: ${fmtAngle(lAngle)}`, pad, 66);
+
+      if (suspect) {
+        octx.fillStyle = '#dc2626';
+        drawRoundedRect(octx, totalW - pad - 150, 26, 150, 40, 12);
+        octx.fill();
+        octx.fillStyle = '#ffffff';
+        octx.font = '800 16px "Noto Sans KR", sans-serif';
+        octx.textAlign = 'center';
+        octx.fillText('5° 이상: 의심', totalW - pad - 75, 47);
+        octx.textAlign = 'left';
+      }
+
+      // 왼쪽 전굴검사 카드 2개
+      const cards = [
+        {
+          badge: 'T',
+          badgeColor: '#2563eb',
+          title: '흉부 (T-spine) 전굴 검사',
+          angleText: fmtAngle(tAngle),
+          svgData: svgT
+        },
+        {
+          badge: 'L',
+          badgeColor: '#4f46e5',
+          title: '요추 (L-spine) 전굴 검사',
+          angleText: fmtAngle(lAngle),
+          svgData: svgL
+        }
+      ];
+
+      let cardY = headerH + pad;
+      for (const card of cards) {
+        const cardH = 310;
+        octx.fillStyle = '#ffffff';
+        octx.strokeStyle = '#cbd5e1';
+        octx.lineWidth = 2;
+        drawRoundedRect(octx, pad, cardY, leftW, cardH, 18);
+        octx.fill();
+        octx.stroke();
+
+        // 배지 & 제목
+        octx.fillStyle = card.badgeColor;
+        octx.beginPath();
+        octx.arc(pad + 34, cardY + 38, 17, 0, Math.PI * 2);
+        octx.fill();
+
+        octx.fillStyle = '#ffffff';
+        octx.font = '800 16px "Noto Sans KR", sans-serif';
+        octx.textAlign = 'center';
+        octx.fillText(card.badge, pad + 34, cardY + 39);
+        octx.textAlign = 'left';
+
+        octx.fillStyle = '#0f172a';
+        octx.font = '800 20px "Noto Sans KR", sans-serif';
+        octx.fillText(card.title, pad + 62, cardY + 39);
+
+        // 각도 pill
+        octx.fillStyle = '#eff6ff';
+        drawRoundedRect(octx, pad + leftW - 104, cardY + 20, 82, 36, 999);
+        octx.fill();
+        octx.fillStyle = '#1d4ed8';
+        octx.font = '800 17px "Noto Sans KR", sans-serif';
+        octx.textAlign = 'center';
+        octx.fillText(card.angleText, pad + leftW - 63, cardY + 39);
+        octx.textAlign = 'left';
+
+        // SVG 그림 영역
+        const boxX = pad + 20;
+        const boxY = cardY + 74;
+        const boxW = leftW - 40;
+        const boxH = cardH - 96;
+        octx.fillStyle = '#f8fafc';
+        octx.strokeStyle = '#e2e8f0';
+        octx.lineWidth = 1.5;
+        drawRoundedRect(octx, boxX, boxY, boxW, boxH, 14);
+        octx.fill();
+        octx.stroke();
+
+        const scale = Math.min((boxW - 16) / card.svgData.width, (boxH - 16) / card.svgData.height);
+        const dw = card.svgData.width * scale;
+        const dh = card.svgData.height * scale;
+        octx.drawImage(
+          card.svgData.img,
+          boxX + (boxW - dw) / 2,
+          boxY + (boxH - dh) / 2,
+          dw,
+          dh
+        );
+
+        cardY += cardH + 20;
+      }
+
+      // 각도 안내 문구
+      octx.fillStyle = '#475569';
+      octx.font = '500 14px "Noto Sans KR", sans-serif';
+      octx.fillText('※ +는 오른쪽 돌출(우측 상승), -는 왼쪽 돌출(좌측 상승)', pad, cardY + 8);
+
+      // 오른쪽 척추 캔버스
+      const rightX = pad + leftW + pad;
+      const rightY = headerH + pad;
+      octx.fillStyle = '#ffffff';
+      octx.strokeStyle = '#cbd5e1';
+      octx.lineWidth = 2;
+      drawRoundedRect(octx, rightX, rightY, rightW, spineH, 18);
+      octx.fill();
+      octx.stroke();
+
+      octx.save();
+      drawRoundedRect(octx, rightX + 1, rightY + 1, rightW - 2, spineH - 2, 17);
+      octx.clip();
+      octx.drawImage(canvas, rightX, rightY, rightW, spineH);
+      octx.restore();
+
+      return out;
+    }
+
     function getNormPos(e) {
       const rect = canvas.getBoundingClientRect();
       return {
@@ -544,8 +735,16 @@
       renderRecords();
     }
 
-    function saveCurrentRecord() {
+    async function saveCurrentRecord() {
       const records = getRecords();
+      let compositeUrl = canvas.toDataURL('image/png');
+      try {
+        const exportCanvas = await buildCompositeExportCanvas();
+        compositeUrl = exportCanvas.toDataURL('image/png');
+      } catch {
+        // SVG 직렬화 실패 시 기본 캔버스로 폴백
+      }
+
       const rec = {
         id: Date.now().toString(36),
         savedAt: new Date().toLocaleString('ko-KR'),
@@ -557,7 +756,7 @@
         autoCurve: autoCurveToggle.checked,
         strokes,
         painPoints,
-        image: canvas.toDataURL('image/png')
+        image: compositeUrl
       };
       records.unshift(rec);
       setRecords(records);
@@ -671,12 +870,28 @@
       reader.readAsText(file);
     });
 
-    document.getElementById('saveImageBtn').addEventListener('click', () => {
-      drawCanvas();
-      const a = document.createElement('a');
-      a.href = canvas.toDataURL('image/png');
-      a.download = `scoliosis_${patientNameEl.value.trim() || 'eval'}_${evalMonthEl.value || 'now'}.png`;
-      a.click();
+    document.getElementById('saveImageBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('saveImageBtn');
+      const prevText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '저장 중...';
+      try {
+        const exportCanvas = await buildCompositeExportCanvas();
+        const a = document.createElement('a');
+        a.href = exportCanvas.toDataURL('image/png');
+        a.download = `scoliosis_${patientNameEl.value.trim() || 'eval'}_${evalMonthEl.value || 'now'}.png`;
+        a.click();
+      } catch {
+        // 폴백: 기본 캔버스 저장
+        drawCanvas();
+        const a = document.createElement('a');
+        a.href = canvas.toDataURL('image/png');
+        a.download = `scoliosis_${patientNameEl.value.trim() || 'eval'}_${evalMonthEl.value || 'now'}.png`;
+        a.click();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = prevText;
+      }
     });
 
     tSlider.addEventListener('input', () => syncAngles('t'));
